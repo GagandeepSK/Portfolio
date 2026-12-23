@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rotating Machinery Fault Detection — Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#21262d;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#2f81f7;--accent2:#3fb950;--warn:#d29922;--danger:#f85149;--purple:#a371f7;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.6;}
+/* HEADER */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:18px 40px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+header h1{font-size:18px;font-weight:600;}
+header p{font-size:12px;color:var(--muted);}
+.badge{background:var(--accent);color:#fff;font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;}
+/* TABS */
+.tab-nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 40px;display:flex;gap:4px;position:sticky;top:73px;z-index:99;}
+.tab-btn{background:transparent;border:none;color:var(--muted);padding:12px 18px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600;}
+/* CONTENT */
+.tab-pane{display:none;max-width:1280px;margin:0 auto;padding:32px 40px;}
+.tab-pane.active{display:block;}
+/* SECTION */
+.sec{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:36px 0 14px;border-bottom:1px solid var(--border);padding-bottom:8px;}
+.sec:first-child{margin-top:0;}
+/* CARDS */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px 22px;}
+.card .lbl{font-size:11px;color:var(--muted);margin-bottom:5px;}
+.card .val{font-size:26px;font-weight:700;letter-spacing:-.5px;}
+.card .sub{font-size:11px;color:var(--muted);margin-top:3px;}
+.green .val{color:var(--accent2);} .blue .val{color:var(--accent);} .purple .val{color:var(--purple);} .yellow .val{color:var(--warn);}
+/* GRID */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;}
+@media(max-width:900px){.g2,.g3{grid-template-columns:1fr;}}
+/* PANELS */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:22px;}
+.panel h3{font-size:13px;font-weight:600;margin-bottom:4px;}
+.panel h3 .sub2{font-size:11px;font-weight:400;color:var(--muted);margin-left:6px;}
+.chart-h{position:relative;height:240px;margin-top:14px;}
+/* BUTTONS */
+.btn-group{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;}
+.btn{background:var(--surface2);border:1px solid var(--border);color:var(--muted);padding:5px 12px;border-radius:6px;font-size:12px;cursor:pointer;transition:all .15s;}
+.btn:hover{border-color:var(--accent);color:var(--text);}
+.btn.active{background:rgba(47,129,247,.15);border-color:var(--accent);color:var(--accent);font-weight:600;}
+.btn.green-btn.active{background:rgba(63,185,80,.15);border-color:var(--accent2);color:var(--accent2);}
+.btn.red-btn.active{background:rgba(248,81,73,.15);border-color:var(--danger);color:var(--danger);}
+.btn.yellow-btn.active{background:rgba(210,153,34,.15);border-color:var(--warn);color:var(--warn);}
+.btn.purple-btn.active{background:rgba(163,113,247,.15);border-color:var(--purple);color:var(--purple);}
+/* TAGS */
+.tag{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;}
+.tag.g{background:rgba(63,185,80,.15);color:var(--accent2);}
+.tag.b{background:rgba(47,129,247,.15);color:var(--accent);}
+.tag.y{background:rgba(210,153,34,.15);color:var(--warn);}
+.tag.r{background:rgba(248,81,73,.15);color:var(--danger);}
+.tag.p{background:rgba(163,113,247,.15);color:var(--purple);}
+/* TABLE */
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{text-align:left;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;padding:8px 12px;border-bottom:1px solid var(--border);}
+td{padding:9px 12px;border-bottom:1px solid var(--border);}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--surface2);}
+/* CONFUSION MATRIX */
+.cm{border-collapse:separate;border-spacing:3px;margin:0 auto;}
+.cm td,.cm th{width:76px;height:50px;text-align:center;border-radius:4px;font-size:12px;}
+.cm .ax{background:transparent;color:var(--muted);font-size:10px;font-weight:600;}
+.cm-cell{background:var(--surface2);color:var(--muted);transition:all .3s;}
+.cm-cell.hot{background:rgba(47,129,247,.85);color:#fff;font-weight:700;font-size:16px;}
+.cm-cell.row-hl{background:rgba(47,129,247,.15);}
+/* SLIDER */
+.slider-wrap{margin:16px 0;}
+.slider-label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;}
+input[type=range]{width:100%;accent-color:var(--accent);height:4px;}
+.slider-out{font-size:28px;font-weight:700;color:var(--accent2);margin-top:10px;}
+.slider-out small{font-size:13px;color:var(--muted);margin-left:6px;}
+/* COST ROW */
+.c-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);}
+.c-row:last-child{border-bottom:none;}
+.c-row .n{color:var(--muted);font-size:13px;}
+.c-row .a{font-size:14px;font-weight:600;}
+/* WORK ORDER */
+.wo-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.wo-f{background:var(--surface2);border-radius:6px;padding:10px;}
+.wo-f .k{font-size:10px;color:var(--muted);margin-bottom:3px;}
+.wo-f .v{font-size:13px;font-weight:600;}
+/* RPM DISPLAY */
+.freq-display{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+.freq-box{background:var(--surface2);border-radius:6px;padding:14px;text-align:center;}
+.freq-box .fname{font-size:11px;color:var(--muted);margin-bottom:4px;}
+.freq-box .fval{font-size:22px;font-weight:700;color:var(--accent);}
+.freq-box .funit{font-size:11px;color:var(--muted);}
+/* SAVINGS CARD */
+.savings-hl{padding:16px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.3);border-radius:8px;margin-top:16px;}
+.savings-bar{background:var(--surface2);border-radius:4px;height:6px;margin-top:10px;overflow:hidden;}
+.savings-fill{height:100%;background:linear-gradient(90deg,var(--accent2),#56d364);border-radius:4px;transition:width .4s;}
+/* PROGRESS */
+.prog-wrap{margin:7px 0;}
+.prog-lbl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:3px;}
+.prog-bar{background:var(--surface2);border-radius:3px;height:5px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:3px;transition:width .5s;}
+/* FOOTER */
+footer{border-top:1px solid var(--border);padding:20px 40px;text-align:center;color:var(--muted);font-size:12px;margin-top:40px;}
+footer strong{color:var(--text);}
+/* ANIMATE COUNTER */
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+.card{animation:fadeUp .4s ease forwards;opacity:0;}
+.card:nth-child(1){animation-delay:.05s;}.card:nth-child(2){animation-delay:.1s;}.card:nth-child(3){animation-delay:.15s;}.card:nth-child(4){animation-delay:.2s;}.card:nth-child(5){animation-delay:.25s;}
+</style>
+<link rel="stylesheet" href="analytics.css"><script defer src="analytics.js"></script></head>
+<body><main id="main"><div style="padding:12px 18px;background:#edf4ff;color:#152940;font:15px/1.5 Arial">CWRU laboratory results · Fault counts refer to signal segments. Savings are illustrative estimates. <a href="../projects/bearing-fault-detection/index.html">Return to case study</a></div>
+<header>
+  <div>
+    <h1>Rotating Machinery Fault Detection</h1>
+    <p>End-to-End ML on AWS SageMaker &middot; CWRU Bearing Dataset &middot; 6205-2RS JEM SKF</p>
+  </div>
+</header>
+<nav class="tab-nav">
+  <button class="tab-btn active" data-tab="overview">Overview</button>
+  <button class="tab-btn" data-tab="classification">Classification</button>
+  <button class="tab-btn" data-tab="features">Features</button>
+  <button class="tab-btn" data-tab="signals">Signals</button>
+  <button class="tab-btn" data-tab="cost">Cost Analysis</button>
+  <button class="tab-btn" data-tab="physics">Physics</button>
+</nav>
+
+<!-- TAB: OVERVIEW -->
+<div id="tab-overview" class="tab-pane active">
+  <p class="sec">Model Performance Summary</p>
+  <div class="cards">
+    <div class="card green"><div class="lbl">XGBoost Accuracy</div><div class="val" data-count="100" data-suffix="%">0%</div><div class="sub">5-fold CV &middot; 53 features</div></div>
+    <div class="card green"><div class="lbl">CNN-LSTM Accuracy</div><div class="val" data-count="100" data-suffix="%">0%</div><div class="sub">309k params &middot; 1.8 min training</div></div>
+    <div class="card green"><div class="lbl">Contrastive Few-Shot</div><div class="val" data-count="100" data-suffix="%">0%</div><div class="sub">5 labels per class only</div></div>
+    <div class="card green"><div class="lbl">VAE Anomaly AUC</div><div class="val" data-count="1000" data-suffix="" data-div="1000" data-dec="3">0.000</div><div class="sub">472/472 faults caught</div></div>
+    <div class="card blue"><div class="lbl">Net Savings / Intervention</div><div class="val" data-count="22737" data-prefix="&#xa3;" data-sep="true">&#xa3;0</div><div class="sub">Planned vs unplanned failure</div></div>
+  </div>
+
+  <p class="sec" style="margin-top:32px;">Model Comparison</p>
+  <div class="g2">
+    <div class="panel">
+      <h3>Model Tradeoff Comparison <span class="sub2">5 dimensions &mdash; bigger = better</span></h3>
+      <div style="display:flex;gap:20px;align-items:center;margin-top:14px;">
+      <div style="position:relative;height:240px;flex:1;min-width:0;"><canvas id="modelChart"></canvas></div>
+      <div style="display:flex;flex-direction:column;gap:10px;flex:0 0 110px;">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#8b949e;"><span style="display:inline-block;width:28px;height:3px;background:#2f81f7;border-radius:2px;"></span>XGBoost</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#8b949e;"><span style="display:inline-block;width:28px;height:3px;background:#a371f7;border-radius:2px;"></span>CNN-LSTM</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#8b949e;"><span style="display:inline-block;width:28px;height:3px;background:#3fb950;border-radius:2px;"></span>Contrastive</div>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#8b949e;"><span style="display:inline-block;width:28px;height:3px;background:#d29922;border-radius:2px;"></span>VAE</div>
+      </div>
+    </div>
+    </div>
+    <div class="panel">
+      <h3>Feature Set Evolution <span class="sub2">18 &rarr; 53 features</span></h3>
+      <div class="chart-h"><canvas id="featureChart"></canvas></div>
+    </div>
+  </div>
+
+  <p class="sec">All Models</p>
+  <div class="panel">
+    <table>
+      <thead><tr><th>Model</th><th>Type</th><th>Labels Required</th><th>Accuracy</th><th>Key Metric</th><th>Notebook</th></tr></thead>
+      <tbody>
+        <tr><td><strong>XGBoost Classifier</strong></td><td><span class="tag b">Supervised</span></td><td>All</td><td style="color:var(--accent2);font-weight:700;">100%</td><td>5-fold CV &middot; 53 features</td><td style="font-family:monospace;font-size:12px;">04_modelling</td></tr>
+        <tr><td><strong>Isolation Forest</strong></td><td><span class="tag y">Unsupervised</span></td><td>None</td><td>&mdash;</td><td>Anomaly baseline</td><td style="font-family:monospace;font-size:12px;">04_modelling</td></tr>
+        <tr><td><strong>CNN-LSTM + Attention</strong></td><td><span class="tag b">Deep Learning</span></td><td>All</td><td style="color:var(--accent2);font-weight:700;">100%</td><td>309k params &middot; raw signal</td><td style="font-family:monospace;font-size:12px;">14_cnn_lstm</td></tr>
+        <tr><td><strong>Contrastive Encoder</strong></td><td><span class="tag p">Self-Supervised</span></td><td><strong style="color:var(--warn);">5 per class</strong></td><td style="color:var(--accent2);font-weight:700;">100%</td><td>Physics-informed loss</td><td style="font-family:monospace;font-size:12px;">15_contrastive</td></tr>
+        <tr><td><strong>VAE Anomaly Detector</strong></td><td><span class="tag y">Unsupervised</span></td><td><strong style="color:var(--accent2);">Normal only</strong></td><td style="color:var(--accent2);font-weight:700;">AUC 1.000</td><td>Recall 100% &middot; F1 0.9979</td><td style="font-family:monospace;font-size:12px;">16_vae</td></tr>
+        <tr><td><strong>XGBoost Severity (ISO 15243)</strong></td><td><span class="tag b">Supervised</span></td><td>All</td><td style="color:var(--accent2);font-weight:700;">100%</td><td>3-stage severity</td><td style="font-family:monospace;font-size:12px;">11_severity_rul</td></tr>
+        <tr><td><strong>XGBoost RUL Regressor</strong></td><td><span class="tag b">Supervised</span></td><td>All</td><td>MAE &lt;5%</td><td>Remaining useful life</td><td style="font-family:monospace;font-size:12px;">11_severity_rul</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- TAB: CLASSIFICATION -->
+<div id="tab-classification" class="tab-pane">
+  <p class="sec">Confusion Matrix</p>
+  <div class="g2">
+    <div class="panel">
+      <h3>Confusion Matrix <span class="sub2">XGBoost &middot; test set &middot; 1,796 segments</span></h3>
+      <div class="btn-group">
+        <button class="btn green-btn active" onclick="hlCM('all',this)">All</button>
+        <button class="btn green-btn" onclick="hlCM('normal',this)">Normal</button>
+        <button class="btn red-btn" onclick="hlCM('inner',this)">Inner Race</button>
+        <button class="btn yellow-btn" onclick="hlCM('outer',this)">Outer Race</button>
+        <button class="btn purple-btn" onclick="hlCM('ball',this)">Ball</button>
+      </div>
+      <div style="overflow-x:auto;margin-top:12px;">
+        <table class="cm" id="cmTable">
+          <tr>
+            <td class="ax">Pred &rarr;</td>
+            <th style="background:transparent;color:#3fb950;font-size:10px;font-weight:500;width:76px;text-align:center;">Normal</th>
+            <th style="background:transparent;color:#f85149;font-size:10px;font-weight:500;width:76px;text-align:center;">Inner Race</th>
+            <th style="background:transparent;color:#d29922;font-size:10px;font-weight:500;width:76px;text-align:center;">Outer Race</th>
+            <th style="background:transparent;color:#a371f7;font-size:10px;font-weight:500;width:76px;text-align:center;">Ball</th>
+          </tr>
+          <tr data-row="0">
+            <td class="ax" style="color:#3fb950;">Normal</td>
+            <td class="cm-cell hot" data-r="0" data-c="0">450</td>
+            <td class="cm-cell" data-r="0" data-c="1">0</td>
+            <td class="cm-cell" data-r="0" data-c="2">0</td>
+            <td class="cm-cell" data-r="0" data-c="3">0</td>
+          </tr>
+          <tr data-row="1">
+            <td class="ax" style="color:#f85149;">Inner Race</td>
+            <td class="cm-cell" data-r="1" data-c="0">0</td>
+            <td class="cm-cell hot" data-r="1" data-c="1">448</td>
+            <td class="cm-cell" data-r="1" data-c="2">0</td>
+            <td class="cm-cell" data-r="1" data-c="3">0</td>
+          </tr>
+          <tr data-row="2">
+            <td class="ax" style="color:#d29922;">Outer Race</td>
+            <td class="cm-cell" data-r="2" data-c="0">0</td>
+            <td class="cm-cell" data-r="2" data-c="1">0</td>
+            <td class="cm-cell hot" data-r="2" data-c="2">452</td>
+            <td class="cm-cell" data-r="2" data-c="3">0</td>
+          </tr>
+          <tr data-row="3">
+            <td class="ax" style="color:#a371f7;">Ball</td>
+            <td class="cm-cell" data-r="3" data-c="0">0</td>
+            <td class="cm-cell" data-r="3" data-c="1">0</td>
+            <td class="cm-cell" data-r="3" data-c="2">0</td>
+            <td class="cm-cell hot" data-r="3" data-c="3">446</td>
+          </tr>
+        </table>
+        <div style="text-align:center;margin-top:12px;font-size:12px;color:var(--muted);">0 misclassifications &middot; Precision = Recall = F1 = 1.000</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Detection Curve <span class="sub2" id="curveLabel">VAE ROC (AUC 1.000)</span></h3>
+      <div class="btn-group">
+        <button class="btn active" onclick="setCurve('roc',this)">ROC Curve</button>
+        <button class="btn" onclick="setCurve('pr',this)">Precision-Recall</button>
+      </div>
+      <div class="chart-h"><canvas id="rocChart"></canvas></div>
+    </div>
+  </div>
+
+  <p class="sec">Label Efficiency</p>
+  <div class="panel">
+    <h3>Labels Required per Class <span class="sub2">Lower = more practical for industry deployment</span></h3>
+    <div class="chart-h" style="height:280px;"><canvas id="labelChart"></canvas></div>
+  </div>
+</div>
+
+<!-- TAB: FEATURES -->
+<div id="tab-features" class="tab-pane">
+  <p class="sec">Feature Importance</p>
+  <div class="panel">
+    <h3>Top Features by Category <span class="sub2">XGBoost gain &middot; 53 total features</span></h3>
+    <div class="btn-group">
+      <button class="btn active" onclick="filterFeats('all',this)">All</button>
+      <button class="btn" onclick="filterFeats('time',this)">Time Domain</button>
+      <button class="btn" onclick="filterFeats('freq',this)">Frequency</button>
+      <button class="btn red-btn" onclick="filterFeats('physics',this)">Physics-Informed</button>
+      <button class="btn" onclick="filterFeats('envelope',this)">Envelope</button>
+      <button class="btn purple-btn" onclick="filterFeats('wavelet',this)">Wavelet</button>
+    </div>
+    <div class="chart-h" style="height:420px;"><canvas id="featImpChart"></canvas></div>
+  </div>
+
+  <p class="sec" style="margin-top:28px;">Statistical Properties by Fault Class</p>
+  <div class="g2">
+    <div class="panel">
+      <h3>Distribution Metric <span class="sub2" id="statLabel">Kurtosis (impulsiveness indicator)</span></h3>
+      <div class="btn-group">
+        <button class="btn active" onclick="setStatMetric('kurtosis',this)">Kurtosis</button>
+        <button class="btn" onclick="setStatMetric('crest',this)">Crest Factor</button>
+        <button class="btn" onclick="setStatMetric('rms',this)">RMS</button>
+      </div>
+      <div class="chart-h"><canvas id="statChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Cross-Domain Generalisation <span class="sub2">CWRU &rarr; Paderborn-simulated</span></h3>
+      <div class="chart-h"><canvas id="crossChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: SIGNALS -->
+<div id="tab-signals" class="tab-pane">
+  <p class="sec">Envelope Spectrum Analysis</p>
+  <div class="panel">
+    <h3>Fault Signature <span class="sub2" id="specLabel">Select a fault type to view its envelope spectrum</span></h3>
+    <div class="btn-group">
+      <button class="btn green-btn active" onclick="showSpec('normal',this)">Normal</button>
+      <button class="btn red-btn" onclick="showSpec('outer',this)">Outer Race (BPFO)</button>
+      <button class="btn yellow-btn" onclick="showSpec('inner',this)">Inner Race (BPFI)</button>
+      <button class="btn purple-btn" onclick="showSpec('ball',this)">Ball (BSF)</button>
+    </div>
+    <div class="chart-h" style="height:360px;"><canvas id="envChart"></canvas></div>
+    <div id="specInfo" style="margin-top:12px;padding:10px 14px;background:var(--surface2);border-radius:6px;font-size:12px;color:var(--muted);">
+      Normal baseline: flat noise floor, no harmonic peaks. Kurtosis ~3.
+    </div>
+  </div>
+
+  <p class="sec">Model Training Curves</p>
+  <div class="panel">
+    <h3>Training Progress <span class="sub2" id="trainLabel">CNN-LSTM &middot; 20 epochs &middot; 4-class</span></h3>
+    <div class="btn-group">
+      <button class="btn active" onclick="showTrain('cnn',this)">CNN-LSTM</button>
+      <button class="btn" onclick="showTrain('contrastive',this)">Contrastive Encoder</button>
+      <button class="btn" onclick="showTrain('vae',this)">VAE</button>
+    </div>
+    <div class="chart-h" style="height:360px;"><canvas id="trainChart"></canvas></div>
+  </div>
+</div>
+
+<!-- TAB: COST -->
+<div id="tab-cost" class="tab-pane">
+  <p class="sec">Savings Calculator</p>
+  <div class="g2">
+    <div class="panel">
+      <h3>Interventions per Year</h3>
+      <div class="slider-wrap">
+        <div class="slider-label"><span>1</span><span id="sliderVal">10 interventions/yr</span><span>100</span></div>
+        <input type="range" id="intSlider" min="1" max="100" value="10" oninput="updateSavings(this.value)">
+      </div>
+      <div class="slider-out" id="annualSaving">&#xa3;227,370 <small>annual saving</small></div>
+      <div style="margin-top:8px;font-size:13px;color:var(--muted);" id="fiveYearSaving">5-year total: &#xa3;1,136,850</div>
+      <div class="savings-hl" style="margin-top:20px;">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">PER INTERVENTION</div>
+        <div style="font-size:28px;font-weight:700;color:var(--accent2);">&#xa3;22,737</div>
+        <div class="savings-bar"><div class="savings-fill" style="width:87.9%"></div></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px;">87.9% cost avoidance per event</div>
+      </div>
+      <div style="margin-top:16px;">
+        <div class="prog-wrap">
+          <div class="prog-lbl"><span>Planned replacement cost</span><span>&#xa3;3,128</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:12%;background:var(--accent);"></div></div>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-lbl"><span>Unplanned failure cost</span><span>&#xa3;25,865</span></div>
+          <div class="prog-bar"><div class="prog-fill" style="width:100%;background:var(--danger);"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>5-Year Cumulative Savings <span class="sub2">&#xa3; GBP &mdash; by intervention rate</span></h3>
+      <div class="chart-h" style="height:200px;"><canvas id="scaleChart"></canvas></div>
+      <div style="margin-top:14px;font-size:12px;color:var(--muted);">
+        Each line shows cumulative savings over 5 years assuming a fixed number of successful early interventions per year.
+        At 25 interventions/yr the system pays back its deployment cost within weeks.
+      </div>
+    </div>
+  </div>
+
+  <p class="sec">Cost Breakdown</p>
+  <div class="g2">
+    <div class="panel">
+      <h3>Planned vs Unplanned <span class="sub2">Component breakdown</span></h3>
+      <div class="chart-h" style="height:320px;"><canvas id="costChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Sample Work Order <span class="sub2">WO-2026-00147</span></h3>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <span style="font-size:12px;color:var(--muted);font-family:monospace;">WO-2026-00147 &middot; 2026-07-23</span>
+        <span style="background:rgba(248,81,73,.15);color:var(--danger);font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px;">&#9888; IMMEDIATE</span>
+      </div>
+      <div class="wo-grid">
+        <div class="wo-f"><div class="k">Asset</div><div class="v">BRG-007 (Line 3)</div></div>
+        <div class="wo-f"><div class="k">Fault Type</div><div class="v" style="color:var(--danger);">Inner Race</div></div>
+        <div class="wo-f"><div class="k">Severity</div><div class="v" style="color:var(--danger);">Stage 3 &mdash; Advanced</div></div>
+        <div class="wo-f"><div class="k">Confidence</div><div class="v" style="color:var(--accent2);">99.6%</div></div>
+      </div>
+      <div style="background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:6px;padding:10px 14px;margin-bottom:12px;">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:2px;">RECOMMENDATION</div>
+        <div style="font-size:13px;font-weight:700;color:var(--danger);">IMMEDIATE SHUTDOWN &amp; REPLACE</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;"><span>SKF 6205-2RS JEM &times;1</span><span>&#xa3;85</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;"><span>Seal Kit &times;1</span><span>&#xa3;35</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;"><span>LGMT 2 Lubricant &times;1</span><span>&#xa3;22</span></div>
+      <div style="display:flex;justify-content:space-between;padding:10px 0 0;font-weight:700;font-size:14px;border-top:1px solid var(--border);margin-top:4px;"><span>Parts Total</span><span style="color:var(--accent)">&#xa3;142</span></div>
+      <div style="margin-top:14px;padding:10px 14px;background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.3);border-radius:6px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;color:var(--muted);">Savings from early detection</span>
+        <span style="font-size:18px;font-weight:700;color:var(--accent2);">&#xa3;22,737</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB: PHYSICS -->
+<div id="tab-physics" class="tab-pane">
+  <p class="sec">Live Defect Frequency Calculator</p>
+  <div class="panel">
+    <h3>Bearing Speed (RPM) <span class="sub2">Recalculates all defect frequencies live</span></h3>
+    <div class="btn-group">
+      <button class="btn active" onclick="setRPM(1797,this)">1797 RPM</button>
+      <button class="btn" onclick="setRPM(1772,this)">1772 RPM</button>
+      <button class="btn" onclick="setRPM(1750,this)">1750 RPM</button>
+      <button class="btn" onclick="setRPM(1730,this)">1730 RPM</button>
+    </div>
+    <div class="freq-display">
+      <div class="freq-box"><div class="fname">BPFO &mdash; Outer Race</div><div class="fval" id="bpfoVal">107.36</div><div class="funit">Hz</div></div>
+      <div class="freq-box"><div class="fname">BPFI &mdash; Inner Race</div><div class="fval" id="bpfiVal">162.19</div><div class="funit">Hz</div></div>
+      <div class="freq-box"><div class="fname">BSF &mdash; Ball Spin</div><div class="fval" id="bsfVal">70.60</div><div class="funit">Hz</div></div>
+      <div class="freq-box"><div class="fname">FTF &mdash; Cage</div><div class="fval" id="ftfVal">11.93</div><div class="funit">Hz</div></div>
+    </div>
+    <div style="margin-top:14px;padding:10px 14px;background:var(--surface2);border-radius:6px;font-size:12px;color:var(--muted);">
+      n=9 balls &middot; d=7.94mm &middot; D=39.04mm &middot; &alpha;=0&deg; &middot; fr = RPM/60 Hz
+    </div>
+  </div>
+
+  <p class="sec" style="margin-top:28px;">Defect Frequency Spectrum</p>
+  <div class="g2">
+  <div class="panel">
+    <h3>Defect Frequencies <span class="sub2" id="rpmLabel">@ 1797 RPM</span></h3>
+    <div class="chart-h" style="height:200px;"><canvas id="freqChart"></canvas></div>
+    <table style="margin-top:16px;">
+      <thead><tr><th>Frequency</th><th>Value (Hz)</th><th>Formula</th><th>Validated</th></tr></thead>
+      <tbody>
+        <tr><td><strong>BPFO</strong> &mdash; Outer Race</td><td style="color:var(--accent);font-weight:700;" id="tbpfo">107.36</td><td style="font-family:monospace;font-size:11px;">(n/2)(1&minus;d/D)&middot;fr</td><td><span class="tag g">&#10003; &lt;1 Hz</span></td></tr>
+        <tr><td><strong>BPFI</strong> &mdash; Inner Race</td><td style="color:var(--accent);font-weight:700;" id="tbpfi">162.19</td><td style="font-family:monospace;font-size:11px;">(n/2)(1+d/D)&middot;fr</td><td><span class="tag g">&#10003; &lt;1 Hz</span></td></tr>
+        <tr><td><strong>BSF</strong> &mdash; Ball Spin</td><td style="color:var(--accent);font-weight:700;" id="tbsf">70.60</td><td style="font-family:monospace;font-size:11px;">(D/2d)(1&minus;(d/D)&sup2;)&middot;fr</td><td><span class="tag g">&#10003;</span></td></tr>
+        <tr><td><strong>FTF</strong> &mdash; Cage</td><td style="color:var(--accent);font-weight:700;" id="tftf">11.93</td><td style="font-family:monospace;font-size:11px;">(1/2)(1&minus;d/D)&middot;fr</td><td><span class="tag g">&#10003;</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <h3>Harmonic Amplitude Decay <span class="sub2">How fault harmonics diminish &mdash; all fault types</span></h3>
+    <div class="chart-h" style="height:200px;"><canvas id="harmonicChart"></canvas></div>
+    <div style="margin-top:14px;font-size:12px;color:var(--muted);line-height:1.8;">
+      Each fault type produces harmonics at multiples of its defect frequency.<br>
+      Outer race (BPFO) has the steepest decay — impulse energy concentrates at 1&times;.<br>
+      Ball faults (BSF) show slower decay due to irregular impact spacing.
+    </div>
+  </div>
+  </div>
+
+  <p class="sec" style="margin-top:28px;">AWS Stack</p>
+  <div class="cards">
+    <div class="card"><div class="lbl">Storage</div><div class="val" style="font-size:18px;color:var(--warn);">S3</div><div class="sub">bearing-fault-detection-gagan &middot; eu-west-1</div></div>
+    <div class="card"><div class="lbl">Compute</div><div class="val" style="font-size:18px;color:var(--warn);">SageMaker</div><div class="sub">ml.t3.medium &middot; 20GB &middot; notebook</div></div>
+    <div class="card"><div class="lbl">Inference</div><div class="val" style="font-size:18px;color:var(--warn);">Lambda</div><div class="sub">Real-time endpoint &middot; code complete</div></div>
+    <div class="card"><div class="lbl">Monitoring</div><div class="val" style="font-size:18px;color:var(--warn);">CloudWatch</div><div class="sub">Hooks configured &middot; Free Tier</div></div>
+  </div>
+</div>
+
+<footer>
+  <strong>Gagandeep Kapoor</strong> &nbsp;&middot;&nbsp; Mechanical Engineering &nbsp;&middot;&nbsp; Amazon Intern (EMA4, 2026)
+  &nbsp;&middot;&nbsp; AWS SageMaker &middot; CWRU Bearing Dataset &middot; All physics derivations and architectures are original work
+</footer>
+
+<script>if(!window.Chart)document.getElementById("main").insertAdjacentHTML("afterbegin","<p>Charts unavailable. Connect to the internet and reload the page.</p>");
+
+// =================== UTILS ===================
+const C=id=>document.getElementById(id).getContext("2d");
+const GC="rgba(48,54,61,0.8)",TC="#8b949e";
+const base={plugins:{legend:{labels:{color:TC,font:{size:12}}}},scales:{x:{grid:{color:GC},ticks:{color:TC}},y:{grid:{color:GC},ticks:{color:TC}}}};
+const charts={};
+
+// =================== TABS ===================
+document.querySelectorAll(".tab-btn").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    document.querySelectorAll(".tab-btn,.tab-pane").forEach(el=>el.classList.remove("active"));
+    btn.classList.add("active");
+    const pane=document.getElementById("tab-"+btn.dataset.tab);
+    pane.classList.add("active");
+    initTab(btn.dataset.tab);
+  });
+});
+const inited=new Set(["overview"]);
+function initTab(name){if(inited.has(name))return;inited.add(name);if(tabInits[name])tabInits[name]();}
+
+// =================== ANIMATED COUNTERS ===================
+function animateCounter(el){
+  const target=+el.dataset.count;
+  const prefix=el.dataset.prefix||"";
+  const suffix=el.dataset.suffix||"";
+  const sep=el.dataset.sep==="true";
+  const div=el.dataset.div?+el.dataset.div:1;
+  const dec=el.dataset.dec?+el.dataset.dec:0;
+  let start=null;
+  const dur=1200;
+  function step(ts){
+    if(!start)start=ts;
+    const p=Math.min((ts-start)/dur,1);
+    const ease=1-Math.pow(1-p,3);
+    const v=(target*ease)/div;
+    let str;
+    if(dec>0){str=v.toFixed(dec);}
+    else if(sep){str=Math.round(v).toLocaleString();}
+    else{str=Math.round(v).toString();}
+    el.textContent=prefix+str+suffix;
+    if(p<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+document.querySelectorAll("[data-count]").forEach(animateCounter);
+
+// =================== OVERVIEW CHARTS ===================
+let modelChartInst=null;
+function initOverviewCharts(){
+  modelChartInst=new Chart(C("modelChart"),{type:"radar",data:{
+    labels:["Accuracy","Label Eff.","Interpretable","Speed","Cross-Domain"],
+    datasets:[
+      {label:"XGBoost",data:[100,40,90,95,70],borderColor:"#2f81f7",backgroundColor:"rgba(47,129,247,0.08)",pointBackgroundColor:"#2f81f7",pointRadius:4},
+      {label:"CNN-LSTM",data:[100,40,50,65,75],borderColor:"#a371f7",backgroundColor:"rgba(163,113,247,0.08)",pointBackgroundColor:"#a371f7",pointRadius:4},
+      {label:"Contrastive",data:[100,95,60,60,90],borderColor:"#3fb950",backgroundColor:"rgba(63,185,80,0.08)",pointBackgroundColor:"#3fb950",pointRadius:4},
+      {label:"VAE",data:[100,100,65,70,85],borderColor:"#d29922",backgroundColor:"rgba(210,153,34,0.08)",pointBackgroundColor:"#d29922",pointRadius:4}
+    ]
+  },options:{layout:{padding:24},plugins:{legend:{display:false}},scales:{r:{grid:{color:GC},ticks:{color:TC,backdropColor:"transparent",stepSize:20},pointLabels:{color:TC,font:{size:11}}}}}});
+
+  new Chart(C("featureChart"),{type:"line",data:{
+    labels:["Phase 3\nv1","Phase 7\nv2","Phase 8\nv3","Phase 9\nv4"],
+    datasets:[
+      {label:"Total Features",data:[18,30,42,53],borderColor:"#2f81f7",backgroundColor:"rgba(47,129,247,0.1)",tension:0.4,fill:true,pointRadius:7,pointBackgroundColor:"#2f81f7"},
+      {label:"Added",data:[0,12,12,11],type:"bar",backgroundColor:"rgba(163,113,247,0.4)",yAxisID:"y2",borderRadius:4}
+    ]
+  },options:{...base,scales:{
+    x:{grid:{color:GC},ticks:{color:TC}},
+    y:{grid:{color:GC},ticks:{color:TC},min:0,max:60},
+    y2:{position:"right",grid:{display:false},ticks:{color:TC},title:{display:true,text:"Added",color:TC,font:{size:10}}}
+  }}});
+}
+initOverviewCharts();
+
+
+
+// =================== CLASSIFICATION CHARTS ===================
+let rocChartInst=null;
+const tabInits={
+  classification:()=>{
+    rocChartInst=new Chart(C("rocChart"),{type:"line",data:{
+      datasets:[
+        {label:"VAE (AUC 1.000)",data:[{x:0,y:0},{x:.001,y:.91},{x:.002,y:.95},{x:.004,y:.98},{x:.008,y:.995},{x:.01,y:1},{x:.1,y:1},{x:1,y:1}],borderColor:"#3fb950",backgroundColor:"rgba(63,185,80,.08)",fill:true,tension:.3,pointRadius:3,borderWidth:2},
+        {label:"Random",data:[{x:0,y:0},{x:1,y:1}],borderColor:"rgba(139,148,158,.4)",borderDash:[5,5],pointRadius:0,borderWidth:1}
+      ]
+    },options:{plugins:{legend:{labels:{color:TC,font:{size:12}}}},scales:{x:{type:"linear",min:0,max:1,grid:{color:GC},ticks:{color:TC},title:{display:true,text:"False Positive Rate",color:TC}},y:{min:0,max:1.05,grid:{color:GC},ticks:{color:TC},title:{display:true,text:"True Positive Rate",color:TC}}}}});
+
+    new Chart(C("labelChart"),{type:"scatter",data:{
+      datasets:[
+        {label:"XGBoost (full labels)",data:[{x:1000,y:100}],backgroundColor:"#2f81f7",pointRadius:14,pointStyle:"circle"},
+        {label:"CNN-LSTM (full labels)",data:[{x:900,y:100}],backgroundColor:"#a371f7",pointRadius:14},
+        {label:"Contrastive (5/class)",data:[{x:5,y:100}],backgroundColor:"#3fb950",pointRadius:18},
+        {label:"VAE (normal only)",data:[{x:0,y:100}],backgroundColor:"#d29922",pointRadius:16}
+      ]
+    },options:{...base,scales:{
+      x:{type:"linear",grid:{color:GC},ticks:{color:TC},title:{display:true,text:"Labels per class",color:TC}},
+      y:{min:95,max:101,grid:{color:GC},ticks:{color:TC,callback:v=>v+"%"},title:{display:true,text:"Accuracy / AUC (%)",color:TC}}
+    }}});
+  },
+  features:()=>{
+    initFeatChart("all");
+    statChartInst=new Chart(C("statChart"),{type:"bar",data:{
+      labels:["Normal","Ball Fault","Inner Race","Outer Race"],
+      datasets:[
+        {label:"Kurtosis",data:[3.1,6.2,9.8,18.4],backgroundColor:["#3fb950","#a371f7","#d29922","#f85149"],borderRadius:4},
+        {label:"Gaussian = 3",type:"line",data:[3,3,3,3],borderColor:"rgba(139,148,158,.6)",borderDash:[6,3],pointRadius:0,borderWidth:2}
+      ]
+    },options:{...base,scales:{...base.scales,y:{...base.scales.y,title:{display:true,text:"Kurtosis",color:TC}}}}});
+
+    new Chart(C("crossChart"),{type:"bar",data:{
+      labels:["Statistical","Frequency","Physics","Envelope","Wavelet"],
+      datasets:[
+        {label:"Same Domain",data:[100,100,100,100,100],backgroundColor:"rgba(47,129,247,.7)",borderRadius:3},
+        {label:"Cross Domain",data:[50,50,75,87.5,70],backgroundColor:"rgba(63,185,80,.7)",borderRadius:3}
+      ]
+    },options:{...base,scales:{...base.scales,y:{...base.scales.y,min:0,max:100,ticks:{color:TC,callback:v=>v+"%"}}}}});
+  },
+  signals:()=>{
+    initEnvChart("normal");
+    initTrainChart("cnn");
+  },
+  cost:()=>{
+    new Chart(C("costChart"),{type:"doughnut",data:{
+      labels:["Parts \u00a3142","Labour \u00a3600","Production \u00a33,000"],
+      datasets:[{data:[142,600,3000],backgroundColor:["rgba(47,129,247,.8)","rgba(163,113,247,.7)","rgba(47,129,247,.35)"],borderColor:"#161b22",borderWidth:2}]
+    },options:{plugins:{legend:{labels:{color:TC,font:{size:11}}},title:{display:true,text:"Planned Replacement: \u00a33,128",color:TC,font:{size:12}}},cutout:"62%"}});
+    new Chart(C("scaleChart"),{type:"line",data:{
+      labels:["Year 1","Year 2","Year 3","Year 4","Year 5"],
+      datasets:[
+        {label:"5/yr",data:[113685,227370,341055,454740,568425],borderColor:"#3fb950",tension:.4,pointRadius:3,fill:false},
+        {label:"10/yr",data:[227370,454740,682110,909480,1136850],borderColor:"#2f81f7",tension:.4,pointRadius:3,fill:false},
+        {label:"25/yr",data:[568425,1136850,1705275,2273700,2842125],borderColor:"#d29922",tension:.4,pointRadius:3,fill:false},
+        {label:"50/yr",data:[1136850,2273700,3410550,4547400,5684250],borderColor:"#f85149",tension:.4,pointRadius:3,fill:false}
+      ]
+    },options:{...base,scales:{...base.scales,y:{...base.scales.y,ticks:{color:TC,callback:v=>"£"+(v/1000000).toFixed(1)+"M"}}}}});
+  },
+  physics:()=>{
+    new Chart(C("harmonicChart"),{type:"line",data:{
+      labels:["1x","2x","3x","4x","5x"],
+      datasets:[
+        {label:"Outer Race (BPFO)",data:[1.000,0.622,0.356,0.198,0.091],borderColor:"#f85149",backgroundColor:"rgba(248,81,73,.08)",fill:true,tension:.4,pointRadius:5,pointBackgroundColor:"#f85149"},
+        {label:"Inner Race (BPFI)",data:[1.000,0.491,0.241,0.118,0.058],borderColor:"#d29922",backgroundColor:"rgba(210,153,34,.08)",fill:false,tension:.4,pointRadius:5,pointBackgroundColor:"#d29922"},
+        {label:"Ball (BSF)",data:[1.000,0.714,0.510,0.364,0.260],borderColor:"#a371f7",backgroundColor:"rgba(163,113,247,.08)",fill:false,tension:.4,pointRadius:5,pointBackgroundColor:"#a371f7"}
+      ]
+    },options:{...base,scales:{...base.scales,y:{...base.scales.y,min:0,max:1.1,title:{display:true,text:"Relative Amplitude",color:TC},ticks:{color:TC,callback:v=>v.toFixed(1)}}}}});
+    charts.freq=new Chart(C("freqChart"),{type:"bar",data:{
+      labels:["FTF 11.93 Hz","BSF 70.6 Hz","BPFO 107.36 Hz","BPFI 162.19 Hz"],
+      datasets:[{data:[11.93,70.6,107.36,162.19],backgroundColor:["#3fb950","#2f81f7","#d29922","#f85149"],borderRadius:4,label:"Hz"}]
+    },options:{...base,plugins:{...base.plugins,legend:{display:false}},scales:{...base.scales,y:{...base.scales.y,ticks:{color:TC,callback:v=>v+" Hz"}}}}});
+  }
+};
+
+// =================== CONFUSION MATRIX HIGHLIGHT ===================
+function hlCM(type,btn){
+  document.querySelectorAll("#tab-classification .btn-group .btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  const cells=document.querySelectorAll(".cm-cell");
+  const rowMap={normal:0,inner:1,outer:2,ball:3};
+  cells.forEach(cell=>{
+    const r=+cell.dataset.r,c=+cell.dataset.c;
+    cell.classList.remove("hot","row-hl");
+    if(type==="all"){if(r===c)cell.classList.add("hot");}
+    else{const row=rowMap[type];if(r===row&&c===row)cell.classList.add("hot");else if(r===row||c===row)cell.classList.add("row-hl");}
+  });
+}
+
+// =================== ROC / PR TOGGLE ===================
+function setCurve(type,btn){
+  document.querySelectorAll("#tab-classification .btn-group:last-of-type .btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  rocChartInst.destroy();
+  if(type==="roc"){
+    document.getElementById("curveLabel").textContent="VAE ROC (AUC 1.000)";
+    rocChartInst=new Chart(C("rocChart"),{type:"line",data:{
+      datasets:[
+        {label:"VAE (AUC 1.000)",data:[{x:0,y:0},{x:.001,y:.91},{x:.002,y:.95},{x:.004,y:.98},{x:.008,y:.995},{x:.01,y:1},{x:.1,y:1},{x:1,y:1}],borderColor:"#3fb950",backgroundColor:"rgba(63,185,80,.08)",fill:true,tension:.3,pointRadius:3,borderWidth:2},
+        {label:"Random",data:[{x:0,y:0},{x:1,y:1}],borderColor:"rgba(139,148,158,.4)",borderDash:[5,5],pointRadius:0,borderWidth:1}
+      ]
+    },options:{plugins:{legend:{labels:{color:TC}}},scales:{x:{type:"linear",min:0,max:1,grid:{color:GC},ticks:{color:TC},title:{display:true,text:"False Positive Rate",color:TC}},y:{min:0,max:1.05,grid:{color:GC},ticks:{color:TC},title:{display:true,text:"True Positive Rate",color:TC}}}}});
+  } else {
+    document.getElementById("curveLabel").textContent="Precision-Recall (AP 0.998)";
+    rocChartInst=new Chart(C("rocChart"),{type:"line",data:{
+      datasets:[{label:"VAE (AP 0.998)",data:[{x:0,y:1},{x:.1,y:1},{x:.5,y:1},{x:.9,y:.999},{x:.95,y:.998},{x:.99,y:.996},{x:1,y:.996}],borderColor:"#a371f7",backgroundColor:"rgba(163,113,247,.08)",fill:true,tension:.3,pointRadius:3,borderWidth:2}]
+    },options:{plugins:{legend:{labels:{color:TC}}},scales:{x:{type:"linear",min:0,max:1,grid:{color:GC},ticks:{color:TC},title:{display:true,text:"Recall",color:TC}},y:{min:.9,max:1.02,grid:{color:GC},ticks:{color:TC},title:{display:true,text:"Precision",color:TC}}}}});
+  }
+}
+
+// =================== FEATURE IMPORTANCE ===================
+const allFeats={
+  names:["BPFO energy ratio","env BPFO dominance","kurtosis","env kurtosis","BPFI energy ratio","crest factor","env BPFI dominance","BPFI harmonic ratio","impulse factor","wpt entropy","BSF energy ratio","env BPFO energy","peak","spectral centroid","wpt band2 energy"],
+  vals:[14.2,11.8,9.7,8.9,7.6,6.8,6.3,5.8,5.2,4.7,4.4,4.1,3.8,3.4,3.1],
+  cats:["physics","envelope","time","envelope","physics","time","envelope","physics","time","wavelet","physics","envelope","time","freq","wavelet"]
+};
+let featChartInst=null;
+let statChartInst=null;
+function initFeatChart(cat){
+  if(featChartInst)featChartInst.destroy();
+  const idx=cat==="all"?allFeats.names.map((_,i)=>i):allFeats.cats.map((c,i)=>c===cat?i:-1).filter(i=>i>=0);
+  const colors={"physics":"#f85149","envelope":"#d29922","time":"#2f81f7","freq":"#3fb950","wavelet":"#a371f7"};
+  featChartInst=new Chart(C("featImpChart"),{type:"bar",data:{
+    labels:idx.map(i=>allFeats.names[i]),
+    datasets:[{label:"Importance (%)",data:idx.map(i=>allFeats.vals[i]),backgroundColor:idx.map(i=>colors[allFeats.cats[i]]),borderRadius:3}]
+  },options:{indexAxis:"y",plugins:{legend:{display:false}},scales:{x:{grid:{color:GC},ticks:{color:TC,callback:v=>v+"%"},title:{display:true,text:"Feature Importance (Gain %)",color:TC}},y:{grid:{color:GC},ticks:{color:TC,font:{size:11}}}}}});
+}
+function filterFeats(cat,btn){
+  document.querySelectorAll("#tab-features .btn-group:first-of-type .btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  initFeatChart(cat);
+}
+const statData={kurtosis:{vals:[3.1,6.2,9.8,18.4],label:"Kurtosis (impulsiveness indicator)",note:"Kurtosis > 3 signals impulse. Outer race highest: each ball pass = discrete shock."},crest:{vals:[3.2,5.8,8.9,15.6],label:"Crest Factor (peak-to-RMS ratio)",note:"Higher crest factor = sharper impulses. Correlates with fault severity."},rms:{vals:[0.067,0.089,0.118,0.142],label:"RMS (signal energy)",note:"RMS increases with fault severity as vibration amplitude grows."}};
+function setStatMetric(metric,btn){
+  document.querySelectorAll("#tab-features .btn-group:last-of-type .btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  const d=statData[metric];
+  document.getElementById("statLabel").textContent=d.label;
+  statChartInst.data.datasets[0].data=d.vals;
+  statChartInst.options.scales.y.title.text=d.label.split(" ")[0];
+  statChartInst.update();
+}
+
+// =================== ENVELOPE SPECTRUM ===================
+const specInfo={
+  normal:"Normal baseline: flat noise floor, no harmonic peaks. Kurtosis ~3.1 (Gaussian).",
+  outer:"Outer race fault (BPFO): peaks at 107.36 Hz, 214.72 Hz, 322.08 Hz. Harmonic spacing = 107.36 Hz, confirmed within 1 Hz of theory.",
+  inner:"Inner race fault (BPFI): peaks at 162.19 Hz with shaft-frequency sidebands at 162.19 ± 29.95 Hz. More complex pattern due to load zone modulation.",
+  ball:"Ball spin fault (BSF): peaks at 70.6 Hz, 141.2 Hz. Typically lower amplitude — balls don't impact a fixed point, giving irregular spacing."
+};
+let envChartInst=null;
+function buildSpec(type){
+  const f=[],d=[];
+  function g(x,c,h,w){return h*Math.exp(-Math.pow(x-c,2)/(2*w*w));}
+  for(let i=0;i<600;i++){
+    const freq=i*0.5;f.push(freq);
+    let v=0.002+Math.sin(i*0.31)*0.00008+Math.cos(i*0.17)*0.00005;
+    if(type==="outer"){v+=g(freq,107.36,.45,1.2)+g(freq,214.72,.28,1.2)+g(freq,322.08,.16,1.2);}
+    else if(type==="inner"){v+=g(freq,162.19,.38,1.4)+g(freq,132.24,.12,1.1)+g(freq,192.14,.10,1.1)+g(freq,324.38,.12,1.2);}
+    else if(type==="ball"){v+=g(freq,70.6,.22,1.1)+g(freq,141.2,.14,1.1)+g(freq,211.8,.07,1.1);}
+    d.push(Math.round(v*1e5)/1e5);
+  }
+  return{freqs:f,data:d};
+}
+const specColors={normal:"#3fb950",outer:"#f85149",inner:"#d29922",ball:"#a371f7"};
+function initEnvChart(type){
+  if(envChartInst)envChartInst.destroy();
+  const s=buildSpec(type);
+  envChartInst=new Chart(C("envChart"),{type:"line",data:{
+    labels:s.freqs,
+    datasets:[{label:type.charAt(0).toUpperCase()+type.slice(1),data:s.data,borderColor:specColors[type],backgroundColor:specColors[type].replace(")",",0.08)").replace("rgb","rgba"),fill:true,pointRadius:0,borderWidth:1.5,tension:0}]
+  },options:{plugins:{legend:{display:false}},scales:{x:{type:"linear",min:0,max:300,grid:{color:GC},ticks:{color:TC,callback:v=>v+" Hz",maxTicksLimit:10}},y:{grid:{color:GC},ticks:{color:TC},title:{display:true,text:"Amplitude",color:TC}}}}});
+  document.getElementById("specInfo").textContent=specInfo[type];
+}
+function showSpec(type,btn){
+  document.querySelectorAll("#tab-signals .btn-group:first-of-type .btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  initEnvChart(type);
+}
+
+// =================== TRAINING CURVES ===================
+const trainData={
+  cnn:{label:"CNN-LSTM + Attention · 20 epochs · 4-class",tl:[1.42,1.18,0.91,0.67,0.45,0.28,0.17,0.1,0.06,0.04,0.025,0.016,0.012,0.009,0.008,0.007,0.006,0.006,0.005,0.005],vl:[1.45,1.22,0.95,0.7,0.48,0.3,0.19,0.12,0.08,0.05,0.032,0.021,0.016,0.013,0.011,0.01,0.009,0.008,0.007,0.007],va:[24,39,55,68,79,87,92,96,98,99,99.5,99.8,100,100,100,100,100,100,100,100]},
+  contrastive:{label:"Contrastive Encoder · 50 epochs · unsupervised pre-training",tl:[2.1,1.85,1.62,1.41,1.24,1.09,0.95,0.83,0.72,0.63,0.55,0.48,0.42,0.37,0.32,0.28,0.25,0.22,0.19,0.17,0.15,0.14,0.12,0.11,0.10,0.09,0.085,0.08,0.075,0.07,0.067,0.064,0.061,0.059,0.057,0.055,0.053,0.052,0.051,0.05,0.049,0.048,0.047,0.047,0.046,0.046,0.045,0.045,0.044,0.044],vl:[2.12,1.87,1.64,1.43,1.26,1.11,0.97,0.85,0.74,0.65,0.57,0.50,0.44,0.39,0.34,0.30,0.27,0.24,0.21,0.19,0.17,0.16,0.14,0.13,0.12,0.11,0.105,0.10,0.095,0.09,0.087,0.084,0.081,0.079,0.077,0.075,0.073,0.072,0.071,0.07,0.069,0.068,0.067,0.067,0.066,0.066,0.065,0.065,0.064,0.064],va:null},
+  vae:{label:"VAE Anomaly Detector · 30 epochs · normal data only",tl:[0.82,0.71,0.64,0.58,0.53,0.49,0.46,0.43,0.41,0.39,0.37,0.36,0.35,0.34,0.33,0.32,0.31,0.31,0.30,0.30,0.29,0.29,0.28,0.28,0.27,0.27,0.27,0.26,0.26,0.26],vl:[0.84,0.73,0.66,0.60,0.55,0.51,0.48,0.45,0.43,0.41,0.39,0.38,0.37,0.36,0.35,0.34,0.33,0.33,0.32,0.32,0.31,0.31,0.30,0.30,0.29,0.29,0.29,0.28,0.28,0.28],va:null}
+};
+let trainChartInst=null;
+function initTrainChart(type){
+  if(trainChartInst)trainChartInst.destroy();
+  const d=trainData[type];
+  const epochs=d.tl.map((_,i)=>i+1);
+  document.getElementById("trainLabel").textContent=d.label;
+  const ds=[
+    {label:"Train Loss",data:d.tl,borderColor:"#f85149",tension:.4,pointRadius:2,yAxisID:"y",fill:false},
+    {label:"Val Loss",data:d.vl,borderColor:"#d29922",tension:.4,pointRadius:2,borderDash:[5,3],yAxisID:"y",fill:false}
+  ];
+  if(d.va)ds.push({label:"Val Accuracy",data:d.va,borderColor:"#3fb950",backgroundColor:"rgba(63,185,80,.05)",fill:true,tension:.4,pointRadius:2,yAxisID:"y2"});
+  const scales={x:{grid:{color:GC},ticks:{color:TC},title:{display:true,text:"Epoch",color:TC}},y:{grid:{color:GC},ticks:{color:TC},title:{display:true,text:"Loss",color:TC},min:0}};
+  if(d.va)scales.y2={position:"right",grid:{display:false},ticks:{color:TC,callback:v=>v+"%"},title:{display:true,text:"Accuracy",color:TC},min:0,max:105};
+  trainChartInst=new Chart(C("trainChart"),{type:"line",data:{labels:epochs,datasets:ds},options:{plugins:{legend:{labels:{color:TC,font:{size:11}}}},scales}});
+}
+function showTrain(type,btn){
+  document.querySelectorAll("#tab-signals .btn-group:last-of-type .btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  initTrainChart(type);
+}
+
+// =================== COST CALCULATOR ===================
+let currency={gbp:{sym:"\u00a3",rate:1},usd:{sym:"$",rate:1.27},eur:{sym:"\u20ac",rate:1.17}};
+let curCur="gbp";
+function fmt(v){return currency[curCur].sym+Math.round(v*currency[curCur].rate).toLocaleString();}
+function updateSavings(n){
+  n=+n;
+  document.getElementById("sliderVal").textContent=n+" intervention"+(n>1?"s":"")+"/yr";
+  document.getElementById("annualSaving").innerHTML=fmt(22737*n)+'<small> annual saving</small>';
+  document.getElementById("fiveYearSaving").textContent="5-year total: "+fmt(22737*n*5);
+}
+function setCurrency(cur,btn){
+  document.querySelectorAll("#tab-cost .btn-group .btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  curCur=cur;
+  document.getElementById("currencyLabel").textContent=cur.toUpperCase();
+  const s=currency[cur].sym;
+  const r=currency[cur].rate;
+  document.getElementById("sc5").textContent=s+Math.round(113685*r).toLocaleString();
+  document.getElementById("sc10").textContent=s+Math.round(227370*r).toLocaleString();
+  document.getElementById("sc25").textContent=s+Math.round(568425*r).toLocaleString();
+  document.getElementById("sc50").textContent=s+Math.round(1136850*r).toLocaleString();
+  document.getElementById("sc5y").textContent=s+Math.round(568425*r).toLocaleString();
+  document.getElementById("sc10y").textContent=s+Math.round(1136850*r).toLocaleString();
+  document.getElementById("sc25y").textContent=s+Math.round(2842125*r).toLocaleString();
+  document.getElementById("sc50y").textContent=s+Math.round(5684250*r).toLocaleString();
+  updateSavings(document.getElementById("intSlider").value);
+}
+
+// =================== RPM CALCULATOR ===================
+function calcFreqs(rpm){
+  const fr=rpm/60,n=9,d=7.94,D=39.04;
+  return{
+    bpfo:+(n/2*(1-d/D)*fr).toFixed(2),
+    bpfi:+(n/2*(1+d/D)*fr).toFixed(2),
+    bsf:+(D/(2*d)*(1-Math.pow(d/D,2))*fr).toFixed(2),
+    ftf:+(1/2*(1-d/D)*fr).toFixed(2)
+  };
+}
+function setRPM(rpm,btn){
+  document.querySelectorAll("#tab-physics .btn-group .btn").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("rpmLabel").textContent="@ "+rpm+" RPM";
+  const f=calcFreqs(rpm);
+  document.getElementById("bpfoVal").textContent=f.bpfo;
+  document.getElementById("bpfiVal").textContent=f.bpfi;
+  document.getElementById("bsfVal").textContent=f.bsf;
+  document.getElementById("ftfVal").textContent=f.ftf;
+  document.getElementById("tbpfo").textContent=f.bpfo;
+  document.getElementById("tbpfi").textContent=f.bpfi;
+  document.getElementById("tbsf").textContent=f.bsf;
+  document.getElementById("tftf").textContent=f.ftf;
+  if(charts.freq){
+    charts.freq.data.labels=["FTF "+f.ftf+" Hz","BSF "+f.bsf+" Hz","BPFO "+f.bpfo+" Hz","BPFI "+f.bpfi+" Hz"];
+    charts.freq.data.datasets[0].data=[f.ftf,f.bsf,f.bpfo,f.bpfi];
+    charts.freq.update();
+  }
+}
+</script>
+</main></body>
+</html>
